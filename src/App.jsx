@@ -1,17 +1,23 @@
-import StudentForm from "./components/StudentForm";
-import StudentList from "./components/StudentList";
-import SearchBar from "./components/SearchBar";
-import DashboardLayout from "./layouts/Dashboard_Layout";
-import Dashboard from "./pages/Dashboard";
-import Login from "./pages/Login";
-import NotFound from "./pages/NotFound";
-import SignUp from "./pages/SignUp";
 import "./App.css";
 import { Navigate, Routes, Route } from "react-router-dom";
 import ThemeContext from "./context/ThemeContext";
-import { useContext } from "react";
+import { lazy, Suspense, useContext } from "react";
 import LoginContext from "./context/LoginContext";
 import StudentContext from "./context/StudentContext";
+import Loader from "./components/Loader";
+import SearchBar from "./components/SearchBar";
+import StudentList from "./components/StudentList";
+import DashboardLayout from "./layouts/Dashboard_Layout";
+
+const StudentFormLazy = lazy(() => import("./components/StudentForm"));
+const DashboardLazy = lazy(() => import("./pages/Dashboard"));
+const LoginLazy = lazy(() => import("./pages/Login"));
+const NotFoundLazy = lazy(() => import("./pages/NotFound"));
+const SignUpLazy = lazy(() => import("./pages/SignUp"));
+
+function LazyPage({ children }) {
+  return <Suspense fallback={<Loader />}>{children}</Suspense>;
+}
 
 function ProtectedRoute({ isLoggedIn, children }) {
   if (!isLoggedIn) {
@@ -67,17 +73,19 @@ function App(){
       </div>
 
       {isFormVisible && (
-        <StudentForm
-          name={name}
-          age={age}
-          course={course}
-          setName={setName}
-          setAge={setAge}
-          setCourse={setCourse}
-          saveStudent={saveStudent}
-          editingId={editingId}
-          cancelEdit={cancelEdit}
-        />
+        <Suspense fallback={<Loader />}>
+          <StudentFormLazy
+            name={name}
+            age={age}
+            course={course}
+            setName={setName}
+            setAge={setAge}
+            setCourse={setCourse}
+            saveStudent={saveStudent}
+            editingId={editingId}
+            cancelEdit={cancelEdit}
+          />
+        </Suspense>
       )}
 
       {loading && <p className="status-message">Loading students...</p>}
@@ -103,12 +111,15 @@ function App(){
   return(
       <div className={darkMode ? "app dark-mode" : "app light-mode"}>
         <Routes>
-          <Route
-            element={
-              <DashboardLayout/>
-            }
-          >
-            <Route path="/" element={<Dashboard />} />
+          <Route element={<DashboardLayout />}>
+            <Route
+              path="/"
+              element={
+                <LazyPage>
+                  <DashboardLazy />
+                </LazyPage>
+              }
+            />
             <Route
               path="/students"
               element={
@@ -117,16 +128,40 @@ function App(){
                 </ProtectedRoute>
               }
             />
+              <Route
+                path="/students/:id"
+                element={
+                  <ProtectedRoute isLoggedIn={isLoggedIn}>
+                    {studentsPage}
+                  </ProtectedRoute>
+                }
+              />
             <Route
               path="/login"
               element={
                 <PublicRoute isLoggedIn={isLoggedIn}>
-                  <Login />
+                  <LazyPage>
+                    <LoginLazy />
+                  </LazyPage>
                 </PublicRoute>
               }
             />
-            <Route path="/signup" element={<SignUp />} />
-            <Route path="*" element={<NotFound />} />
+            <Route
+              path="/signup"
+              element={
+                <LazyPage>
+                  <SignUpLazy />
+                </LazyPage>
+              }
+            />
+            <Route
+              path="*"
+              element={
+                <LazyPage>
+                  <NotFoundLazy />
+                </LazyPage>
+              }
+            />
           </Route>
         </Routes>
       </div>
